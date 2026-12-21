@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixel Focus Timer</title>
+<meta name="claude:search" content="A retro pixel-art focus timer with break rewards. Start the timer and unlock stretch, tea, snack and shutdown breaks, with English and Egyptian Arabic copy. Also a Pomodoro-style study timer.">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Cairo:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+<style>
+:root{box-sizing:border-box;--bg:#cfc3a3;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#26231e}}
+:root[data-theme=dark]{--bg:#26231e}
+body{margin:0;background:var(--bg);color:#000;font:20px/1.15 VT323,monospace}
+.px{font-family:'Press Start 2P',monospace;line-height:1.5}
+.ar{font-family:Cairo,sans-serif}
+.card{background:#F4EBD3;border:3px solid #000;box-shadow:5px 5px 0 #000}
+.btn{background:#EFE3C5;border:2px solid #000;box-shadow:3px 3px 0 #000;padding:4px 10px;cursor:pointer}
+.btn:active{transform:translate(3px,3px);box-shadow:none}
+button:focus-visible,input:focus-visible{outline:3px solid #2f6fd0;outline-offset:2px}
+svg{shape-rendering:crispEdges}
+.rays{animation:spin 40s linear infinite;transform-origin:50% 50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.rays{animation:none}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef}=React;
+const K='#111',S='#e8b07a',W='#fffaf0',R='#c8322b',Y='#f2b62c',B='#4a6fa5',G='#5a9e4b',N='#7a4a2a';
+const Art=({r,size,v=24})=><svg width={size} height={size} viewBox={`0 0 ${v} ${v}`} aria-hidden="true">{r.map(([x,y,w,h,f],i)=><rect key={i} x={x} y={y} width={w} height={h} fill={f}/>)}</svg>;
+const head=[[7,3,10,9,K],[8,5,8,6,S],[8,4,8,2,N]];
+const eyes=[[9,7,2,2,K],[13,7,2,2,K]];
+const body=[[7,12,10,8,K],[8,13,8,6,B],[8,20,3,4,K],[13,20,3,4,K]];
+const AV=[
+ [...head,...eyes,[10,10,4,1,K],...body,[5,13,2,6,S],[17,13,2,6,S]],
+ [...head,[9,8,2,1,K],[13,8,2,1,K],[10,9,4,2,R],...body,[4,3,2,11,S],[18,3,2,11,S],[4,13,4,2,B],[16,13,4,2,B]],
+ [...head,...eyes,[10,10,4,1,R],...body,[5,13,2,4,S],[15,14,5,6,K],[16,15,3,4,'#b5521b'],[17,11,1,2,'#999']],
+ [...head,[8,7,8,2,K],[10,10,4,1,K],...body,[5,13,2,6,S],[17,12,4,8,K],[18,13,2,6,'#8aa06a']],
+ [...head,[9,8,2,1,K],[13,8,2,1,K],[11,10,2,1,K],...body,[5,7,3,5,'#8d5a78'],[16,7,3,5,'#8d5a78'],[7,2,10,2,'#8d5a78'],[20,2,3,1,K],[21,3,1,1,K],[20,4,3,1,K]]];
+const PICS={
+ stand:AV[1],
+ tea:[[5,2,14,21,K],[6,3,12,19,R],[6,3,12,3,Y],[8,4,8,1,R],[8,7,8,8,Y],[9,8,6,6,W],[10,9,4,2,N],[9,11,6,3,R],[11,10,2,2,S],[7,16,10,3,W],[8,17,3,1,K],[13,17,3,1,K],[6,20,12,2,Y],[19,5,1,17,'#7d1d18']],
+ fuel:[[3,5,9,18,K],[4,6,7,16,'#8aa06a'],[4,10,7,8,W],[5,12,5,4,N],[5,3,5,2,'#bbb'],[13,9,9,14,K],[14,10,7,12,'#b98a5a'],[14,10,7,3,W],[15,14,2,2,W],[18,17,2,2,W],[18,2,2,8,R]],
+ off:[[4,3,16,3,K],[3,5,3,8,K],[18,5,3,8,K],[2,9,4,5,'#8d5a78'],[18,9,4,5,'#8d5a78'],[6,12,12,11,K],[7,13,10,9,W],[9,15,7,1,B],[9,17,7,1,B],[9,19,4,1,B],[7,13,1,9,R]]};
+const DEF=[
+ {id:'stand',title:'STAND UP!',short:'STAND',at:30,brk:3,col:'#5b7392',en:"You've earned the right to go stand.",ar:'قوم اتمط شوية'},
+ {id:'tea',title:'TEA TIME',short:'TEA',at:60,brk:10,col:'#d9584a',en:'One hour down. Go make yourself a glass of tea.',ar:'كوباية شاي العروسة مستنياك'},
+ {id:'fuel',title:'RESET & FUEL',short:'FUEL',at:120,brk:20,col:'#83935f',en:'Two hours done. Step away for a quick drink or light snack.',ar:'افصل شوية وخد قهوة أو سناك خفيف'},
+ {id:'off',title:'SHUTDOWN & LOG',short:'SHUTDOWN',at:240,brk:15,col:'#9a6478',en:'Four hours logged. Close the tabs, log your wins, and rest.',ar:'اقفل الشغل، سجل إنجازك، وافصل بجد'}];
+const KEY='pixel-focus-v1';
+const day=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.toDateString()};
+const fresh=()=>({day:day(),acc:0,start:null,seen:[],brkEnd:null,streak:0,last:null,sound:true,music:true,rewards:DEF});
+const load=()=>{try{return {...fresh(),...JSON.parse(localStorage.getItem(KEY))}}catch(e){return fresh()}};
+const roll=s=>s.day===day()?s:{...s,day:day(),acc:0,start:null,seen:[],brkEnd:null};
+const clock=t=>`${Math.floor(t/3600)}:${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+const left=t=>{const m=Math.ceil(t/60);return m<60?m+'M':Math.floor(m/60)+'H'+(m%60?m%60+'M':'')};
+const span=m=>m<60?m+' MIN':m%60?left(m*60):m/60+(m===60?' HOUR':' HOURS');
+let ac,sfx=true;
+const wake=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}};
+const tone=(f,t,d,type,vol,out)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(out||ac.destination);o.start(t);o.stop(t+d+.02)};
+const chime=()=>{if(ac)[523,659,784,1047].forEach((f,i)=>tone(f,ac.currentTime+i*.11,.2,'square',.1))};
+const blip=()=>{if(ac&&sfx)tone(880,ac.currentTime,.07,'square',.08)};
+const MEL=[523,0,659,784,0,659,587,0,440,0,523,659,0,523,494,0,349,0,440,523,0,659,523,0,392,0,494,587,0,494,440,392];
+const BASS=[131,110,87,98];
+const Bar=({p,c})=><div className="h-3 border-2 border-black bg-[#fffaf0]"><div className="h-full" style={{width:Math.min(100,p*100)+'%',background:`repeating-linear-gradient(90deg,${c} 0 6px,transparent 6px 8px)`}}/></div>;
+const X=({on})=><button className="btn px text-xs !bg-black text-white" aria-label="Close" onClick={on}>X</button>;
+
+function App(){
+ const [s,set]=useState(()=>roll(load()));
+ const [now,setNow]=useState(Date.now());
+ const [open,setOpen]=useState(true),[modal,setModal]=useState(null),[cfg,setCfg]=useState(false),[arm,setArm]=useState(false);
+ const el=s.acc+(s.start?Math.max(0,now-s.start)/1000:0);
+ const up=p=>set(o=>({...o,...p}));
+ sfx=s.sound;
+ useEffect(()=>{const click=e=>{wake();if(e.target.closest('button,summary'))blip()};addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true);addEventListener('click',click,true);return()=>{removeEventListener('pointerdown',wake,true);removeEventListener('keydown',wake,true);removeEventListener('click',click,true)}},[]);
+ useEffect(()=>{if(!s.music)return;let i=0,at=0,out;const t=setInterval(()=>{if(!ac||ac.state!=='running')return;if(!out){out=ac.createGain();out.connect(ac.destination)}if(at<ac.currentTime)at=ac.currentTime+.05;while(at<ac.currentTime+1.3){const n=i++%32;if(MEL[n])tone(MEL[n],at,.25,'square',.025,out);if(n%4===0)tone(BASS[n>>3],at,.6,'triangle',.09,out);at+=.27}},100);return()=>{clearInterval(t);if(out)out.disconnect()}},[s.music]);
+ useEffect(()=>{if(modal&&s.sound)chime()},[modal]);
+ useEffect(()=>{const i=setInterval(()=>{setNow(Date.now());set(roll)},500);return()=>clearInterval(i)},[]);
+ useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}},[s]);
+ useEffect(()=>{
+  const hit=s.rewards.filter(m=>el>=m.at*60&&!s.seen.includes(m.id));
+  if(hit.length){const m=hit[hit.length-1];up({seen:[...s.seen,...hit.map(h=>h.id)]});setModal(m.id);
+   try{if(Notification.permission==='granted')new Notification(m.title,{body:m.en})}catch(e){}}
+  if(el>=1800&&s.last!==day())up({last:day(),streak:s.last===day(-1)?s.streak+1:1});
+  if(s.brkEnd&&now>=s.brkEnd){up({brkEnd:null});if(s.sound)chime()}
+ },[now,el]);
+ const toggle=()=>{wake();const t=Date.now();setNow(t);set(o=>o.start?{...o,acc:o.acc+(t-o.start)/1000,start:null}:{...o,start:t,brkEnd:null})};
+ useEffect(()=>{const f=e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|BUTTON|TEXTAREA/.test(e.target.tagName)){e.preventDefault();blip();toggle()}};addEventListener('keydown',f);return()=>removeEventListener('keydown',f)},[]);
+ const next=s.rewards.find(m=>el<m.at*60);
+ const level=s.brkEnd?1:Math.min(4,s.rewards.filter(m=>el>=m.at*60).length);
+ const prev=Math.max(0,...s.rewards.filter(m=>el>=m.at*60).map(m=>m.at*60));
+ const status=s.brkEnd?'BREAK '+clock(Math.max(0,(s.brkEnd-now)/1000)).slice(2):next?`${next.short} IN ${left(next.at*60-el)}`:'ALL DONE. REST!';
+ const streak=s.last===day()||s.last===day(-1)?s.streak:0;
+ const m=s.rewards.find(r=>r.id===modal);
+ const startBreak=()=>{wake();const t=Date.now();setNow(t);set(o=>({...o,acc:o.acc+(o.start?(t-o.start)/1000:0),start:null,brkEnd:t+m.brk*60000}));setModal(null)};
+ const edit=(id,k,v)=>up({rewards:s.rewards.map(r=>r.id===id?{...r,[k]:v}:r)});
+ return <main className="max-w-md mx-auto p-4 space-y-4">
+  <button className="card w-full flex items-center gap-3 p-2 rounded-2xl text-left" onClick={()=>setOpen(!open)} aria-expanded={open}>
+   <span className="border-2 border-black bg-[#EFE3C5]"><Art r={AV[level]} size={56}/></span>
+   <span className="flex-1 space-y-1"><span className="px block text-base tabular-nums">{clock(el)}</span><span className="block">{status}{!s.start&&!s.brkEnd?' · PAUSED':''}</span><Bar p={next?(el-prev)/(next.at*60-prev):1} c={next?next.col:G}/></span>
+   <span className="w-4 h-4 border-2 border-black" title={s.start?'Running':'Paused'} style={{background:s.start?G:streak?'#b9d8a8':'#bbb'}}/>
+  </button>
+  <div className="flex flex-wrap gap-3">
+   <button className="btn flex-1 !bg-[#7cc163]" onClick={toggle}>{s.start?'PAUSE':el?'RESUME':'START'}</button>
+   <button className="btn" onClick={()=>{if(arm){up({acc:0,start:null,seen:[],brkEnd:null});setArm(false)}else{setArm(true);setTimeout(()=>setArm(false),3000)}}}>{arm?'SURE?':'RESET'}</button>
+   <button className="btn" aria-pressed={s.sound} onClick={()=>{wake();up({sound:!s.sound})}}>SFX {s.sound?'ON':'OFF'}</button>
+   <button className="btn" aria-pressed={s.music!==false} onClick={()=>{wake();up({music:!s.music})}}>♪ MUSIC {s.music?'ON':'OFF'}</button>
+   <button className="btn" aria-label="Settings" onClick={()=>setCfg(!cfg)}>⚙</button>
+  </div>
+  {cfg&&<section className="card p-3 space-y-3">
+   <div className="flex gap-3 flex-wrap"><button className="btn" onClick={()=>{wake();up({acc:s.acc+900})}}>Demo (+15m)</button>
+    <button className="btn" onClick={()=>{try{Notification.requestPermission()}catch(e){}}}>Allow alerts</button>
+    <button className="btn" onClick={()=>up({rewards:DEF})}>Default rewards</button></div>
+   {s.rewards.map(r=><details key={r.id} className="border-2 border-black p-2"><summary>{r.title}</summary>
+    {[['title','Title'],['at','Unlock at (min)'],['brk','Break (min)'],['en','English'],['ar','Arabic']].map(([k,l])=><label key={k} className="block mt-1">{l}<input dir="auto" className="block w-full border-2 border-black bg-white px-1" type={k==='at'||k==='brk'?'number':'text'} min="1" value={r[k]} onChange={e=>edit(r.id,k,k==='at'||k==='brk'?Math.max(1,+e.target.value||1):e.target.value)}/></label>)}
+   </details>)}
+  </section>}
+  {open&&<section className="card p-4">
+   <div className="flex justify-between items-start"><h1 className="px text-xs">TODAY</h1><X on={()=>setOpen(false)}/></div>
+   <div className="px text-3xl tabular-nums my-2">{clock(el)}</div>
+   <p>{streak?`${streak} day streak. Keep it going.`:'Work 30 min a day to start a streak'}</p>
+   {s.rewards.map(r=><div key={r.id} className="flex gap-3 items-center border-t-2 border-dashed border-black/50 pt-3 mt-3">
+    <span className="border-2 border-black bg-[#EFE3C5] p-0.5"><Art r={PICS[r.id]} size={40}/></span>
+    <div className="flex-1 min-w-0"><h2 className="px text-[10px]">{r.title}</h2><div className="text-base">AT {span(r.at)} · {r.brk} MIN BREAK</div><Bar p={el/(r.at*60)} c={r.col}/></div>
+    <div className="text-center"><button className="btn text-base" onClick={()=>{wake();setModal(r.id)}}>PEEK</button><div className="text-base mt-1">{el>=r.at*60?'UNLOCKED':'IN '+left(r.at*60-el)}</div></div>
+   </div>)}
+  </section>}
+  {m&&<div className="fixed inset-0 bg-black/60 grid place-items-center p-4 z-20 overflow-auto" onClick={()=>setModal(null)}>
+   <div role="dialog" aria-modal="true" aria-label={m.title} className="card w-full max-w-sm" onClick={e=>e.stopPropagation()}>
+    <header className="flex justify-between items-center p-3 border-b-[3px] border-black" style={{background:m.col}}><h2 className="px text-sm text-white">{m.title}</h2><X on={()=>setModal(null)}/></header>
+    <div className="relative h-52 overflow-hidden border-b-[3px] border-black bg-[#f7d978] grid place-items-center">
+     <svg className="rays absolute w-[560px] h-[560px] left-1/2 top-1/2 -ml-[280px] -mt-[280px]" viewBox="-10 -10 20 20" aria-hidden="true">{[...Array(12)].map((_,i)=><path key={i} d="M0 0L-2 -15H2Z" fill="#fbe9a6" transform={`rotate(${i*30})`}/>)}</svg>
+     <div className="relative"><Art r={PICS[m.id]} size={168}/></div>
+    </div>
+    <div className="p-4 text-center space-y-2"><p className="text-2xl">{m.en}</p><p className="ar" dir="rtl" lang="ar">{m.ar}</p>
+     <button autoFocus className="btn px w-full !py-3 !bg-[#7cc163]" onClick={el>=m.at*60?startBreak:()=>setModal(null)}>{el>=m.at*60?'START BREAK':'NICE'}</button>
+     <div className="text-base">{el>=m.at*60?`${m.brk} MIN · FOCUS TIMER PAUSES`:'PREVIEW ONLY'}</div>
+    </div>
+   </div>
+  </div>}
+ </main>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
